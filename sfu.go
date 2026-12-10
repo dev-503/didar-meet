@@ -1751,6 +1751,12 @@ func (p *Peer) handleMessage(msg WSMessage) {
 	case "pli":
 		p.room.requestAllPLI()
 
+	case "screen_resync":
+		// A viewer is missing a screen share: re-run subscription, renegotiate, ask for a keyframe.
+		p.room.rebalanceVideo(p)
+		p.scheduleNegotiation()
+		p.room.requestAllPLI()
+
 	case "slide_start", "slide_page", "slide_stop", "slide_sync":
 		p.room.handleSlideMsg(p, msg.Type, msg.Payload)
 
