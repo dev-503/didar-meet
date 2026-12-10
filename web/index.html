@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>رویداد دیدار | جلسات آنلاین تصویری و صوتی</title>
+  <link rel="stylesheet" href="/style.css?v=195">
+</head>
+<body>
+
+  <!-- صفحه ۱: ساخت جلسه جدید (Home / Create Meeting) -->
+  <div id="homeView" class="lobby">
+    <div class="home-card">
+      <div class="brand center">
+        <span class="brand-icon lg">
+          <svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="#042a29" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2.5"/></svg>
+        </span>
+        <div>
+          <h1>رویداد دیدار</h1>
+          <p>جلسات تصویری و صوتی سریع، بدون قطعی و تا ۱۰ نفر همزمان</p>
+        </div>
+      </div>
+
+      <!-- حالت پیش‌فرض: ساخت یا ورود با کد -->
+      <div id="createBox" class="create-box">
+        <button id="createMeetBtn" class="btn-primary lg" type="button">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span>ساخت جلسه جدید</span>
+        </button>
+
+        <div class="divider"><span>یا ورود با کد جلسه</span></div>
+
+        <div class="join-code-row">
+          <input id="homeCodeInput" maxlength="48" placeholder="کد جلسه (مثلاً abc-1234-xyz)" dir="ltr" autocomplete="off">
+          <button id="homeJoinBtn" class="btn-outline" type="button">ادامه</button>
+        </div>
+        <div id="homeErr" class="err-msg"></div>
+      </div>
+
+      <div class="app-version" dir="ltr">نسخه 1.95</div>
+
+      <!-- حالت بعد از ساخت جلسه: نمایش لینک قابل اشتراک -->
+      <div id="createdBox" class="created-box hidden">
+        <div class="created-badge">جلسه شما آماده است</div>
+        <p class="created-hint">لینک زیر را برای شرکت‌کنندگان ارسال کنید تا با وارد کردن نام خود وارد جلسه شوند:</p>
+
+        <div class="share-link-box">
+          <input id="shareLinkInput" type="text" readonly dir="ltr">
+          <button id="copyCreatedBtn" class="btn-primary sm" type="button">کپی لینک</button>
+        </div>
+
+        <div class="created-actions">
+          <button id="enterCreatedBtn" class="btn-primary" type="button">ورود به جلسه</button>
+          <button id="nativeShareBtn" class="btn-outline hidden" type="button">اشتراک‌گذاری</button>
+          <button id="backHomeBtn" class="btn-outline" type="button">ساخت جلسه دیگر</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- صفحه ۲: اتاق انتظار و پرسیدن نام برای ورود (Pre-join Green Room) -->
+  <!-- Thank-you screen shown after the user ends the meeting -->
+  <div id="byeView" class="lobby hidden">
+    <div class="home-card bye-card">
+      <div class="brand center">
+        <span class="brand-icon lg">
+          <svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="#042a29" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2.5"/></svg>
+        </span>
+        <div><h1>رویداد دیدار</h1></div>
+      </div>
+      <h2 class="bye-title">متشکریم</h2>
+      <p class="bye-sub">از حضور شما در جلسه سپاسگزاریم</p>
+      <div class="bye-actions">
+        <button id="byeRejoin" type="button" class="btn-primary lg hidden">ورود دوباره به جلسه</button>
+        <button id="byeHome" type="button" class="btn-secondary lg">صفحه اصلی</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="lobby" class="lobby hidden">
+    <div class="lobby-card">
+      <div class="lobby-preview">
+        <video id="previewVideo" autoplay muted playsinline></video>
+        <div id="previewOff" class="preview-off">
+          <div class="avatar-lg" id="previewAvatar">د</div>
+          <span>دوربین خاموش است</span>
+        </div>
+        <div class="preview-controls">
+          <button class="icon-btn" id="preMicBtn" title="میکروفون (M)">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8"/></svg>
+          </button>
+          <button class="icon-btn off" id="preCamBtn" title="دوربین (V)">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10M1 1l22 22"/></svg>
+          </button>
+        </div>
+        <div class="mic-meter"><div id="preMicBar" class="mic-meter-bar"></div></div>
+      </div>
+
+      <div class="lobby-form">
+        <div class="brand">
+          <span class="brand-icon">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#042a29" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2.5"/></svg>
+          </span>
+          <div>
+            <h1>رویداد دیدار</h1>
+            <p>کد جلسه: <b id="lobbyRoomCode" dir="ltr"></b></p>
+          </div>
+        </div>
+
+        <div id="roomStatus" class="room-status"></div>
+
+        <label for="nameInput">نام خود را وارد کنید <span class="req">*</span></label>
+        <input id="nameInput" maxlength="32" placeholder="مثلاً علی رضایی" autocomplete="off">
+
+        <div class="device-row">
+          <div>
+            <label for="preMicSelect">میکروفون</label>
+            <select id="preMicSelect"></select>
+          </div>
+          <div>
+            <label for="preCamSelect">دوربین</label>
+            <select id="preCamSelect"></select>
+          </div>
+        </div>
+
+        <div class="lobby-actions">
+          <button id="joinBtn" class="btn-primary" type="button">ورود به جلسه</button>
+          <button id="preCopyBtn" class="btn-outline" type="button">کپی لینک دعوت</button>
+        </div>
+        <button id="lobbyBackBtn" class="link-btn" type="button">← بازگشت به صفحه ساخت جلسه</button>
+        <div id="lobbyErr" class="err-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- صفحه ۳: محیط جلسه (In-Call) -->
+  <div id="callView" class="call-view hidden">
+    <header class="topbar">
+      <div class="top-right">
+        <span class="brand-mini" title="رویداد دیدار">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="var(--tq)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2.5"/></svg>
+          <span class="brand-text">رویداد دیدار</span>
+        </span>
+        <span id="timerLbl" class="timer-pill" dir="ltr">00:00</span>
+        <span id="lockBadge" class="lock-badge hidden" title="اتاق قفل است">قفل</span>
+      </div>
+      <div class="top-left">
+        <div id="netBadge" class="net-badge" title="کیفیت اتصال">
+          <span class="dot"></span>
+          <span id="netText">متصل</span>
+        </div>
+        <button id="copyLinkBtn" class="chip-btn primary-chip" title="کپی لینک دعوت">
+          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>کپی لینک</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="media-area" id="mediaArea">
+        <div id="stageWrap" class="stage-wrap hidden">
+          <video id="stageVideo" autoplay playsinline></video>
+          <div id="slideView" class="slide-view">
+            <img id="slideImg" alt="" draggable="false">
+            <div id="slideGlass" class="slide-glass"><span class="slide-spin"></span></div>
+            <div id="slideMsg" class="slide-msg"></div>
+            <div class="slide-ctl" id="slideCtl">
+              <button id="slidePrev" type="button" class="mini-btn">قبلی</button>
+              <span id="slidePos" dir="ltr"></span>
+              <button id="slideNext" type="button" class="mini-btn">بعدی</button>
+              <button id="slideStop" type="button" class="mini-btn hidden">پایان ارائه</button>
+            </div>
+          </div>
+          <div class="stage-bar">
+            <span id="stageLabel"></span>
+            <div class="stage-actions">
+              <button id="unpinBtn" class="mini-btn hidden" title="لغو پین">لغو پین</button>
+              <button id="fullscreenBtn" class="mini-btn" title="تمام‌صفحه">
+                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="grid" class="grid"></div>
+      </div>
+
+      <aside id="sidePanel" class="side-panel hidden">
+        <div class="side-tabs">
+          <button class="side-tab active" data-tab="chat">گفتگو</button>
+          <button class="side-tab" data-tab="people">شرکت‌کنندگان (<span id="peopleCount">1</span>)</button>
+          <button id="closeSideBtn" class="close-side" title="بستن">
+            <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="chatTab" class="tab-body">
+          <div id="chatList" class="chat-list"></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" maxlength="2000" placeholder="پیام خود را بنویسید..." autocomplete="off">
+            <button type="submit">ارسال</button>
+          </form>
+        </div>
+
+        <div id="peopleTab" class="tab-body hidden">
+          <div id="hostControls" class="host-controls hidden">
+            <button id="lockRoomBtn" class="btn-outline sm" type="button">قفل کردن اتاق</button>
+          </div>
+          <div id="peopleList" class="people-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <div id="reactionsLayer" class="reactions-layer"></div>
+
+    <footer class="bottom-bar">
+      <div class="bar-group" dir="ltr">
+        <button id="micBtn" class="ctrl-btn" title="میکروفون (M)"></button>
+        <button id="camBtn" class="ctrl-btn off" title="دوربین (V)"></button>
+        <div class="react-wrap">
+          <button id="reactBtn" class="ctrl-btn" title="واکنش">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><circle cx="9" cy="9.5" r=".9" fill="currentColor"/><circle cx="15" cy="9.5" r=".9" fill="currentColor"/></svg>
+          </button>
+          <div id="reactMenu" class="react-menu hidden">
+            <button data-emoji="👍">👍</button>
+            <button data-emoji="❤️">❤️</button>
+            <button data-emoji="😂">😂</button>
+            <button data-emoji="🎉">🎉</button>
+            <button data-emoji="👏">👏</button>
+            <button data-emoji="😮">😮</button>
+          </div>
+        </div>
+        <button id="handBtn" class="ctrl-btn" title="بلند کردن دست (H)">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-4 0"/></svg>
+        </button>
+        <div class="more-wrap">
+          <button id="moreBtn" class="ctrl-btn narrow" title="ابزارهای بیشتر">
+            <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="6" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18" r="1.6"/></svg>
+            <span id="chatBadge" class="badge hidden">0</span>
+          </button>
+          <div id="moreMenu" class="more-menu hidden" dir="rtl">
+            <button id="mChatBtn" type="button">گفتگو <span id="mChatCount" class="m-pill hidden">0</span></button>
+            <button id="mPeopleBtn" type="button">شرکت‌کنندگان <span id="peopleBadge" class="m-pill">1</span></button>
+            <button id="mShareBtn" type="button">اشتراک صفحه</button>
+            <button id="mPdfBtn" type="button">ارائه فایل PDF</button>
+            <button id="mPipBtn" type="button"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg><span>حالت شناور (پس‌زمینه)</span></button>
+            <button id="mSettingsBtn" type="button">تنظیمات و چیدمان</button>
+          </div>
+        </div>
+        <button id="leaveBtn" class="ctrl-btn end" title="خروج از جلسه">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v.08a2 2 0 0 1-2.18 2c-2.6-.35-5.12-1.26-7.82-1.26s-5.22.91-7.82 1.26A2 2 0 0 1 2 17v-.08a4 4 0 0 1 1.6-3.2c2.1-1.56 5.1-2.72 8.4-2.72s6.3 1.16 8.4 2.72a4 4 0 0 1 1.6 3.2z"/></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- مودال تنظیمات -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>تنظیمات صدا و تصویر</h3>
+        <button id="closeSettingsBtn" class="close-side">
+          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label for="callMicSelect">میکروفون</label>
+        <select id="callMicSelect"></select>
+
+        <label for="callCamSelect">دوربین</label>
+        <select id="callCamSelect"></select>
+
+        <label for="qualitySelect">کیفیت ارسال تصویر</label>
+        <select id="qualitySelect">
+          <option value="auto" selected>خودکار (پیشنهادی - براساس اینترنت)</option>
+          <option value="fhd">فوق‌العاده (1080p - 30fps)</option>
+          <option value="hd">عالی (720p - 30fps)</option>
+          <option value="balanced">متعادل (720p - 24fps)</option>
+          <option value="low">مصرف کم (480p - 20fps)</option>
+        </select>
+
+        <label for="layoutSelect">چیدمان تصویر</label>
+        <select id="layoutSelect">
+          <option value="auto" selected>خودکار (تمرکز روی اشتراک صفحه)</option>
+          <option value="grid">شبکه‌ای (نمایش همه در کنار هم)</option>
+        </select>
+
+        <div class="shortcut-box">
+          <b>کلیدهای میانبر:</b>
+          <span>M: میکروفون</span> · <span>V: دوربین</span> · <span>H: دست</span> · <span>C: گفتگو</span> · <span>P: اعضا</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script src="/app.js?v=195"></script>
+</body>
+</html>
