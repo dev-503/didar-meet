@@ -1,0 +1,13 @@
+{
+  "name": "meetlite-loadtest",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser load test for MeetLite (N Chromium participants, WebRTC stats report)",
+  "scripts": {
+    "setup": "playwright install chromium",
+    "test:10": "node browser-load.js --users 10 --duration 120"
+  },
+  "dependencies": {
+    "playwright": "^1.48.0"
+  }
+}
