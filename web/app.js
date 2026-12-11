@@ -7,6 +7,7 @@
     micOff: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23M12 19v3M8 22h8"/></svg>',
     cam: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2.5"/></svg>',
     camOff: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10M1 1l22 22"/></svg>',
+    flip: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3.5L15 5H9L7.5 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14.5 9.5v1.6h-1.6M9.5 16.5v-1.6h1.6"/></svg>',
     pin: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
     handSm: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-4 0"/></svg>',
     micSm: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>',
@@ -454,6 +455,8 @@
         });
         if (cur) sel.value = cur;
       }
+      st.camCount = cams.length;
+      syncControlButtons();
     } catch {}
   }
 
@@ -506,6 +509,11 @@
     $('#micBtn').classList.toggle('off', st.muted);
     $('#camBtn').innerHTML = st.camOff ? ICO.camOff : ICO.cam;
     $('#camBtn').classList.toggle('off', st.camOff);
+    const fb = $('#flipBtn');
+    if (fb) {
+      fb.innerHTML = ICO.flip;
+      fb.classList.toggle('hidden', st.camOff || !(IS_MOBILE || (st.camCount | 0) > 1));
+    }
     $('#mShareBtn').classList.toggle('on', st.sharing);
     $('#handBtn').classList.toggle('on', st.handRaised);
   }
@@ -712,6 +720,7 @@
         st.videoPaused = false;
         st.badWindows = st.okWindows = 0;
         st.videoSet = null;
+        await refreshDeadMic();   // never (re)publish a dead microphone after a reconnect
         if (st.bgPaused) syncVideoSub();
         initPeerConnection();
         applyAdaptive();
@@ -988,8 +997,10 @@
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
       clearTimeout(st.hardTimer);
-      if (s === 'connected') setNetStatus('ok', 'متصل');
-      else if (s === 'failed') {
+      if (s === 'connected') {
+        setNetStatus('ok', 'متصل');
+        setTimeout(() => { if (st.pc === pc && !st.muted) ensureLocalMedia(true); }, 1500);   // mic alive after a reconnect
+      } else if (s === 'failed') {
         setNetStatus('bad', 'بازیابی اتصال...');
         try { pc.restartIce(); } catch {}
         st.hardTimer = setTimeout(() => { if (st.pc === pc && pc.connectionState !== 'connected') hardReset(); }, 12000);
@@ -1095,6 +1106,9 @@
       const stats = await st.pc.getStats();
       let recv = 0, lost = 0, freeze = 0, hasVideo = false;
       let rttNow = null, aRecv = 0, aLost = 0, outAvail = 0, aConc = 0, aSamp = 0, aJit = 0;
+      // A shared screen is often perfectly still: "no new frame" there is not a network problem.
+      const screenIds = new Set();
+      Object.values(st.peerScreen).forEach((s) => s.getVideoTracks().forEach((t) => screenIds.add(t.id)));
       stats.forEach((r) => {
         if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime != null) {
           const rtt = Math.round(r.currentRoundTripTime * 1000);
@@ -1114,7 +1128,7 @@
           hasVideo = true;
           recv += r.packetsReceived || 0;
           lost += Math.max(0, r.packetsLost || 0);
-          freeze += r.freezeCount || 0;
+          if (!screenIds.has(r.trackIdentifier)) freeze += r.freezeCount || 0;
         }
       });
       updateRecvQuality(hasVideo, recv, lost, freeze);
@@ -1131,6 +1145,21 @@
       adaptAudioJitter(aConc, aSamp, aJit);
     } catch {}
   }
+
+  // Safety net: somebody is sharing their screen but we have no stream for it (it was dropped
+  // while negotiating, or video was paused). Ask the server to re-send it.
+  let screenMissingSince = 0;
+  setInterval(() => {
+    if (st.left || !st.pc || document.hidden) return;
+    const sharer = Object.values(st.peers).find((p) => p.sharing && !st.peerScreen[p.id]);
+    if (!sharer) { screenMissingSince = 0; return; }
+    const now = Date.now();
+    if (!screenMissingSince) { screenMissingSince = now; return; }
+    if (now - screenMissingSince < 5000) return;
+    screenMissingSince = now;
+    if (st.videoPaused) setVideoPaused(false);   // a screen share is worth the bandwidth
+    sendWS('screen_resync', {});
+  }, 2500);
 
   // Audio jitter buffer follows the real network: small (low delay) while the link is clean,
   // larger (no robotic/choppy voice) when audio is being concealed or jitter is high.
@@ -1203,7 +1232,8 @@
     const before = st.rxLevel;
     if (loss > 0.06 || dF > 0) {
       st.rxGood = 0;
-      st.rxLevel = Math.min(3, st.rxLevel + (loss > 0.15 ? 2 : 1));
+      if (loss > 0.06) st.rxLevel = Math.min(3, st.rxLevel + (loss > 0.15 ? 2 : 1));
+      else st.rxLevel = Math.max(st.rxLevel, Math.min(2, st.rxLevel + 1));   // freezes alone: reduce quality, never pause
     } else if (loss < 0.015) {
       if (++st.rxGood >= 3 && st.rxLevel > 0) { st.rxLevel--; st.rxGood = 0; }
     } else {
@@ -1672,6 +1702,7 @@
     const av = tile.querySelector('.tile-avatar');
     if (!st.camOff && st.camStream) {
       if (video.srcObject !== st.camStream) video.srcObject = st.camStream;
+      video.classList.toggle('no-mirror', st.facing === 'environment');   // back camera is not mirrored
       av.classList.add('hidden');
     } else {
       video.srcObject = null;
@@ -1793,7 +1824,7 @@
 
     // Priority 1: Remote screen share
     const screenPeerId = Object.keys(st.peerScreen)[0];
-    if (screenPeerId && !st.videoPaused && !st.pinnedId && st.layout !== 'grid') {
+    if (screenPeerId) {   // someone is sharing: always show it, whatever layout/pin the viewer had
       mediaArea.classList.add('has-stage');
       stageWrap.classList.remove('hidden');
       if (stageVideo.srcObject !== st.peerScreen[screenPeerId]) {
@@ -1894,6 +1925,52 @@
     updateSelfTile();
     sendState();
   }
+
+  // Front/back (or next) camera. Phones usually cannot open two cameras at once, so the old one
+  // is released first; if the new one fails the old one is restored.
+  async function flipCamera() {
+    if (st.camOff || !st.camStream || st.flipping) return;
+    st.flipping = true;
+    const btn = $('#flipBtn');
+    btn.classList.add('spin');
+    const oldTrack = st.camStream.getVideoTracks()[0];
+    const oldSet = (oldTrack && oldTrack.getSettings && oldTrack.getSettings()) || {};
+    const base = getVideoConstraints('');
+    delete base.deviceId;
+    const open = async (extra) => (await navigator.mediaDevices.getUserMedia({ video: { ...base, ...extra } })).getVideoTracks()[0];
+    let nt = null, facing = st.facing || 'user';
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      if (oldTrack) oldTrack.stop();
+      const want = (oldSet.facingMode === 'environment' || facing === 'environment') ? 'user' : 'environment';
+      if (IS_MOBILE || oldSet.facingMode) {
+        try { nt = await open({ facingMode: { exact: want } }); facing = want; } catch {}
+      }
+      if (!nt && devs.length > 1) {
+        const i = devs.findIndex((d) => d.deviceId === oldSet.deviceId);
+        const nd = devs[(i + 1) % devs.length];
+        nt = await open({ deviceId: { exact: nd.deviceId } });
+        facing = /back|rear|environment|پشت/i.test(nd.label || '') ? 'environment' : 'user';
+        try { $('#callCamSelect').value = nd.deviceId; } catch {}
+      }
+      if (!nt) throw new Error('no other camera');
+    } catch (e) {
+      try { nt = await open({ deviceId: oldSet.deviceId ? { exact: oldSet.deviceId } : undefined }); } catch {}
+      if (nt) toast('دوربین دیگری در دسترس نیست'); else toast('خطا در تعویض دوربین');
+      facing = st.facing || 'user';
+    }
+    if (nt) {
+      if ('contentHint' in nt) nt.contentHint = 'motion';
+      try { if (st.camSender) await st.camSender.replaceTrack(nt); } catch {}
+      st.camStream = new MediaStream([nt]);
+      st.facing = facing;
+      updateSelfTile();
+      applyAdaptive();
+    }
+    setTimeout(() => btn.classList.remove('spin'), 400);
+    st.flipping = false;
+  }
+  $('#flipBtn').onclick = flipCamera;
 
   async function toggleShare() {
     if (st.sharing) {
@@ -2196,6 +2273,20 @@
     track.addEventListener('mute', () => { if (document.hidden) st.micCut = true; });
   }
 
+  async function refreshDeadMic() {
+    const at = st.audioStream && st.audioStream.getAudioTracks()[0];
+    if (at && at.readyState === 'live') { at.enabled = !st.muted; return; }
+    try {
+      const ns = tuneMic(await Promise.race([
+        navigator.mediaDevices.getUserMedia({ audio: audioConstraints($('#callMicSelect').value) }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('mic timeout')), 4000)),
+      ]));
+      ns.getAudioTracks().forEach((t) => { t.enabled = !st.muted; });
+      st.audioStream = ns;
+      watchAudio(ns, 'me');
+    } catch {}
+  }
+
   async function ensureLocalMedia(force) {
     if (st.ensuring || st.left || !st.pc) return;
     st.ensuring = true;
@@ -2211,6 +2302,9 @@
         st.audioStream = ns;
         watchAudio(ns, 'me');
       }
+      // The sender must carry the live microphone track (a reconnect can leave an old one).
+      const cur = st.audioStream && st.audioStream.getAudioTracks()[0];
+      if (cur && st.audioSender && st.audioSender.track !== cur) await st.audioSender.replaceTrack(cur);
     } catch {}
     try {
       if (!st.camOff && st.camSender) {

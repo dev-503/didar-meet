@@ -871,3 +871,7 @@ input:focus, select:focus { border-color: var(--tq); box-shadow: 0 0 0 3px rgba(
   box-shadow: 0 6px 28px rgba(7, 19, 20, .25); animation: slideSpin .9s linear infinite; }
 @keyframes slideSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .slide-spin { animation-duration: 2.4s; } }
+
+.tile.self video.cam-video.no-mirror { transform: none; }
+#flipBtn svg { transition: transform .4s ease; }
+#flipBtn.spin svg { transform: rotate(180deg); }
